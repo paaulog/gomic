@@ -1,0 +1,27 @@
+[package]
+name = "prototipo-latencia"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "PROTÓTIPO descartável: mede a latência que o gomic + VB-CABLE acrescentam (ticket #3)."
+
+[dependencies]
+anyhow = "1"
+cpal = "0.15.3"
+hound = "3.5"
+ndarray = "0.15"
+nnnoiseless = "0.5"
+# O DeepFilterNet aceita tract "^0.21.4", mas versões 0.21 mais novas quebraram a API dele.
+# Fixa a mesma versão que o Cargo.lock do projeto DeepFilterNet usa.
+tract-core = "=0.21.4"
+tract-hir = "=0.21.4"
+tract-onnx = "=0.21.4"
+tract-pulse = "=0.21.4"
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", rev = "7b14b895fe7fc42cab72b4a4c1e49c982bd6404b", default-features = false, features = ["tract", "default-model"] }
+
+[profile.release]
+debug = false
+
+# O DeepFilterNet roda muito devagar sem otimização; compila as dependências otimizadas até em debug.
+[profile.dev.package."*"]
+opt-level = 3
