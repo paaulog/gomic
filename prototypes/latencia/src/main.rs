@@ -389,6 +389,8 @@ fn run(o: Opts) -> Result<()> {
     let cap = ((o.seconds + 3.0) * SR as f32) as usize;
     let ref_rec = Arc::new(Mutex::new(Rec::new(cap)));
     let cab_rec = Arc::new(Mutex::new(Rec::new(cap)));
+    // só conta falhas enquanto o microfone está ligado (no fim deixamos o cabo rodar vazio de propósito)
+    let mic_on = Arc::new(AtomicBool::new(true));
     let underrun_samples = Arc::new(AtomicUsize::new(0));
     let underrun_cbs = Arc::new(AtomicUsize::new(0));
     let qlens = Arc::new(Mutex::new(Vec::<usize>::with_capacity(cap / 100)));
@@ -409,8 +411,14 @@ fn run(o: Opts) -> Result<()> {
         )?
     };
     let cin_stream = {
-        let (out_q, ur_s, ur_c, qlens, out_frames) =
-            (out_q.clone(), underrun_samples.clone(), underrun_cbs.clone(), qlens.clone(), out_frames.clone());
+        let (out_q, ur_s, ur_c, qlens, out_frames, mic_on) = (
+            out_q.clone(),
+            underrun_samples.clone(),
+            underrun_cbs.clone(),
+            qlens.clone(),
+            out_frames.clone(),
+            mic_on.clone(),
+        );
         let mut primed = false;
         cable_in.build_output_stream(
             &cin_cfg,
@@ -433,7 +441,7 @@ fn run(o: Opts) -> Result<()> {
                     });
                     frame.fill(s);
                 }
-                if missing > 0 {
+                if missing > 0 && mic_on.load(Relaxed) {
                     ur_s.fetch_add(missing, Relaxed);
                     ur_c.fetch_add(1, Relaxed);
                 }
@@ -473,6 +481,7 @@ fn run(o: Opts) -> Result<()> {
     }
     println!("\r  pronto, pode parar de falar.        ");
     drop(mic_stream);
+    mic_on.store(false, Relaxed);
     std::thread::sleep(Duration::from_millis(800)); // deixa o fim passar pelo cabo
     drop(cin_stream);
     drop(cout_stream);
